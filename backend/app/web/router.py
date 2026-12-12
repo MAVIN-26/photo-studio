@@ -213,6 +213,18 @@ def admin_room_settings(request: Request, user: OptionalUser, db: Database):
     )
 
 
+@router.get("/admin/rooms/new", response_class=HTMLResponse)
+def admin_room_create(request: Request, user: OptionalUser):
+    denial = admin_page_denial(request, user)
+    if denial is not None:
+        return denial
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="admin_room_create.html",
+        context={"user": user, "hours": range(FIRST_HOUR, LAST_HOUR + 1)},
+    )
+
+
 @router.get("/admin", response_class=HTMLResponse)
 def admin_page(
     request: Request,

@@ -14,7 +14,10 @@
           <h1>Настройки залов</h1>
           <p>Изменения сразу видны в каталоге и при выборе времени.</p>
         </div>
-        <button type="submit" class="button primary" disabled>Сохранить изменения</button>
+        <div class="admin-toolbar-actions">
+          <a class="admin-control" href="{{ url_for('admin_room_create') }}">Добавить зал</a>
+          <button type="submit" class="button primary" disabled>Сохранить изменения</button>
+        </div>
       </header>
       <p class="room-settings-summary" role="status" hidden></p>
       <div class="room-settings-grid">
@@ -38,7 +41,7 @@
             <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Файл изображения для зала «{{ room.name }}»" data-image-file hidden>
           </section>
           <div class="room-settings-heading">
-            <h2 id="room-title-{{ room.id }}">{{ room.name }}</h2>
+            <h2 id="room-title-{{ room.id }}" tabindex="-1">{{ room.name }}</h2>
             <span class="room-settings-badge" hidden>Изменено</span>
           </div>
           <fieldset disabled>

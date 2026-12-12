@@ -342,6 +342,97 @@ def test_manual_booking_permissions_and_shared_calendar(database, monkeypatch):
         assert sorted(events) == ["booking_created", "notification_simulated"]
 
 
+def test_admin_creates_bookable_room(database, monkeypatch):
+    from app.bookings import service
+    from app.main import create_app
+    from scripts.seed_rooms import seed_rooms
+
+    engine, settings, _ = database
+    seed_rooms(engine)
+    email = "rooms-admin@example.ru"
+    with Session(engine) as db:
+        create_admin(db, "Администратор", email, PASSWORD)
+        db.commit()
+
+    now = datetime(2026, 11, 18, 11, tzinfo=STUDIO_ZONE)
+    monkeypatch.setattr(service, "studio_now", lambda: now)
+    day = now.date()
+    app = create_app(settings)
+    url = "/api/v1/admin/rooms"
+    form_url = "/admin/rooms/new"
+    payload = {"name": "  Панорама  ", "hourly_price_minor": 195_025}
+
+    with TestClient(app) as client, TestClient(app) as admin:
+        assert admin.get(form_url, follow_redirects=False).status_code == 303
+        assert admin.post(url, json=payload).status_code == 401
+        client_headers = register(client, "rooms-client@example.ru")
+        assert client.get(form_url).status_code == 403
+        forbidden = client.post(url, headers=client_headers, json=payload)
+        assert forbidden.json()["error"]["code"] == "ADMIN_ACCESS_REQUIRED"
+
+        token = admin.get("/api/v1/auth/csrf").json()["csrf_token"]
+        login = admin.post(
+            "/api/v1/auth/login",
+            headers={"X-CSRF-Token": token},
+            json={"identifier": email, "password": PASSWORD},
+        )
+        assert login.status_code == 200
+        headers = {"X-CSRF-Token": login.json()["csrf_token"]}
+        assert "Добавить зал" in admin.get("/admin/rooms").text
+        assert "Создать зал" in admin.get(form_url).text
+        missing_token = admin.post(url, json=payload)
+        assert missing_token.json()["error"]["code"] == "CSRF_INVALID"
+
+        for invalid in (
+            {"name": " \t "},
+            {"name": "А" * 101},
+            {"description": "Описание\x00зала"},
+            {"hourly_price_minor": 0},
+            {"hourly_price_minor": "195025"},
+            {"opens_at": "09:30"},
+            {"closes_at": "24:00"},
+            {"opens_at": "12:00", "closes_at": "12:00"},
+        ):
+            invalid_response = admin.post(url, headers=headers, json=payload | invalid)
+            assert invalid_response.status_code == 422, invalid_response.text
+
+        response = admin.post(url, headers=headers, json=payload)
+        assert response.status_code == 201, response.text
+        room = response.json()
+        assert room["name"] == "Панорама"
+        assert room["description"] == "" and room["image_url"] is None
+        assert (room["opens_at"], room["closes_at"], room["version"]) == ("09:00", "23:00", 1)
+        assert client.get(response.headers["Location"]).json() == room
+
+        duplicate = admin.post(url, headers=headers, json=payload | {"name": "Панорама"})
+        assert duplicate.status_code == 409
+        assert duplicate.json()["error"]["code"] == "ROOM_NAME_TAKEN"
+        assert client.get("/api/v1/rooms").json()["items"][-1:] == [room]
+        assert "Панорама" in client.get("/").text
+        assert "Панорама" in admin.get("/admin", params={"date": day}).text
+        assert "Добавить обложку" in admin.get("/admin/rooms").text
+
+        booking = client.post(
+            "/api/v1/bookings",
+            headers=client_headers,
+            json=booking_body(
+                client,
+                room_id=room["id"],
+                room_version=room["version"],
+                starts_at=f"{day}T13:00:00+03:00",
+                ends_at=f"{day}T14:00:00+03:00",
+            ),
+        )
+        assert booking.status_code == 201, booking.text
+        assert booking.json()["total_price_minor"] == payload["hourly_price_minor"]
+
+    with engine.connect() as connection:
+        events = connection.scalars(
+            select(EventLog.payload).where(EventLog.event_type == "room_created")
+        ).all()
+        assert events == [{"room_id": room["id"]}]
+
+
 def test_room_settings_preserve_bookings_and_reject_conflicts(database, monkeypatch):
     from app.bookings import service
     from app.main import create_app

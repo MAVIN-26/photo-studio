@@ -13,6 +13,7 @@ from app.admin.schemas import (
     ChangedAdminBooking,
     CreateBlock,
     CreateManualBooking,
+    CreateRoom,
     RoomSettingsPatch,
     ScheduleBlock,
 )
@@ -46,6 +47,15 @@ def cancel_block(
     block_id: UUID, body: BookingVersion, admin: Admin, db: Database, csrf: CsrfSession
 ):
     return service.block_response(service.cancel_block(db, admin.id, block_id, body.version))
+
+
+@router.post("/rooms", status_code=201, response_model=RoomResponse)
+def create_room(
+    body: CreateRoom, admin: Admin, db: Database, csrf: CsrfSession, response: Response
+):
+    room = service.create_room(db, body, admin.id)
+    response.headers["Location"] = f"/api/v1/rooms/{room.id}"
+    return room
 
 
 @router.patch("/rooms/{room_id}", response_model=RoomResponse)

@@ -2,6 +2,7 @@ from datetime import date, datetime, time, timedelta
 from uuid import UUID
 
 from sqlalchemy import Time, cast, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.admin.schemas import (
@@ -10,6 +11,7 @@ from app.admin.schemas import (
     AdminSchedule,
     CreateBlock,
     CreateManualBooking,
+    CreateRoom,
     RoomSettingsPatch,
     ScheduleBlock,
 )
@@ -258,6 +260,28 @@ def create_manual_booking(db: Session, actor_id: UUID, body: CreateManualBooking
     return service.create_booking(db, actor_id, body, source=body.source)
 
 
+def validate_room_hours(opens_at: time, closes_at: time) -> None:
+    if opens_at >= closes_at:
+        fail(422, "INVALID_TIME_RANGE", "Время открытия должно быть раньше времени закрытия.")
+
+
+def create_room(db: Session, body: CreateRoom, actor_id: UUID) -> Room:
+    validate_room_hours(body.opens_at, body.closes_at)
+    room = db.scalar(
+        insert(Room)
+        .values(**body.model_dump())
+        .on_conflict_do_nothing(index_elements=[Room.name])
+        .returning(Room)
+    )
+    if room is None:
+        fail(409, "ROOM_NAME_TAKEN", "Зал с таким названием уже существует.")
+    db.add(
+        EventLog(actor_id=actor_id, event_type="room_created", payload={"room_id": str(room.id)})
+    )
+    db.commit()
+    return room
+
+
 def update_room_settings(
     db: Session, room_id: UUID, body: RoomSettingsPatch, actor_id: UUID
 ) -> Room:
@@ -267,8 +291,7 @@ def update_room_settings(
 
     opens_at = body.opens_at if body.opens_at is not None else room.opens_at
     closes_at = body.closes_at if body.closes_at is not None else room.closes_at
-    if opens_at >= closes_at:
-        fail(422, "INVALID_TIME_RANGE", "Время открытия должно быть раньше времени закрытия.")
+    validate_room_hours(opens_at, closes_at)
 
     if opens_at > room.opens_at or closes_at < room.closes_at:
         conflict = db.scalar(

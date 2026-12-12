@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Добавить зал — LumenBook{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', path='/admin.css') }}">
+  <script type="module" src="{{ url_for('static', path='/admin-room-create.js') }}"></script>
+{% endblock %}
+{% block content %}
+<div class="admin-layout">
+  {% include "components/admin_sidebar.html" %}
+  <main class="admin-main">
+    <header class="admin-toolbar">
+      <h1>Добавить зал</h1>
+    </header>
+    <form class="room-settings-card room-create-form admin-create-form" id="room-create" novalidate>
+      <p class="admin-create-error" id="room-create-error" role="alert" hidden></p>
+      <fieldset disabled>
+        <label>Название
+          <input class="admin-control" name="name" maxlength="100" aria-describedby="room-create-error" required>
+        </label>
+        <label>Описание <span class="admin-muted">необязательно</span>
+          <textarea class="admin-control" name="description" maxlength="2000" rows="4" aria-describedby="room-create-error"></textarea>
+        </label>
+        <label>Цена за час, ₽
+          <input class="admin-control" name="hourly_price_minor" inputmode="decimal" maxlength="20" aria-describedby="room-create-error" required>
+        </label>
+        <div class="admin-create-fields" role="group" aria-label="Часы работы">
+          {% for field, title in [('opens_at', 'Открытие'), ('closes_at', 'Закрытие')] %}
+          <label>{{ title }}
+            <select class="admin-control" name="{{ field }}" aria-describedby="room-create-error">
+              {% for hour in hours %}
+              {% set value = '%02d:00' | format(hour) %}
+              <option value="{{ value }}"{% if (field == 'opens_at' and loop.first) or (field == 'closes_at' and loop.last) %} selected{% endif %}>{{ value }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="admin-drawer-actions">
+          <button class="button primary" type="submit">Создать зал</button>
+        </div>
+      </fieldset>
+      <a class="text-button" href="{{ url_for('admin_room_settings') }}">Вернуться к настройкам залов</a>
+      <noscript><p>Для добавления зала включите JavaScript.</p></noscript>
+    </form>
+  </main>
+</div>
+{% endblock %}

@@ -17,7 +17,7 @@
   border-radius: 10px;
   color: var(--text);
 }
-.admin-sidebar nav a[aria-current="page"] {
+.admin-sidebar nav a[aria-current] {
   background: #ece9fd;
   color: var(--accent);
   font-weight: 600;
@@ -405,6 +405,13 @@ button.admin-entry:hover {
   padding: 16px;
   border-radius: 16px;
   background: var(--surface);
+}
+.room-create-form {
+  max-width: 480px;
+}
+.room-create-form > .text-button {
+  display: inline-block;
+  margin-top: 16px;
 }
 .room-settings-cover > img {
   display: block;

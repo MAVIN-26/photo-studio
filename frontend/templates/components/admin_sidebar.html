@@ -3,7 +3,7 @@
   <a class="logo" href="/admin">Lumen<span>Book</span></a>
   <nav aria-label="Кабинет администратора">
     <a href="/admin"{% if request.url.path == '/admin' %} aria-current="page"{% endif %}>Расписание</a>
-    <a href="/admin/rooms"{% if request.url.path == '/admin/rooms' %} aria-current="page"{% endif %}>Настройки залов</a>
+    <a href="/admin/rooms"{% if request.url.path == '/admin/rooms' %} aria-current="page"{% elif request.url.path == '/admin/rooms/new' %} aria-current="location"{% endif %}>Настройки залов</a>
   </nav>
   <div class="admin-account">
     <strong>{{ user.name }}</strong>
