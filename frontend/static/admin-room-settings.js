@@ -1,4 +1,5 @@
 import { getJson } from './booking-http.js';
+import { priceMinor, validRoomPrice } from './room-price.js';
 
 const form = document.querySelector('#room-settings');
 const save = form.querySelector('button[type=submit]');
@@ -8,7 +9,6 @@ const priceField = 'hourly_price_minor';
 const openingField = 'opens_at';
 const closingField = 'closes_at';
 const fieldNames = [priceField, openingField, closingField];
-const maxPriceMinor = 2147483647;
 let saving = false;
 
 const cards = [...form.querySelectorAll('[data-room-id]')].map(element => {
@@ -34,12 +34,6 @@ const cards = [...form.querySelectorAll('[data-room-id]')].map(element => {
     loading: false,
   };
 });
-
-function priceMinor(value) {
-  const match = /^(\d+)(?:[,.](\d{1,2}))?$/.exec(value.replace(/[ \u00a0\u202f]/g, ''));
-  if (!match) return NaN;
-  return Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
-}
 
 function edits(card) {
   const values = {
@@ -84,7 +78,7 @@ function render() {
 function readPayload(card) {
   const changes = edits(card);
   const values = {...card.original, ...changes};
-  if (!Number.isInteger(values[priceField]) || values[priceField] <= 0 || values[priceField] > maxPriceMinor) {
+  if (!validRoomPrice(values[priceField])) {
     showError(card, 'Укажите положительную цену, до двух знаков после запятой.', [priceField]);
     return null;
   }

@@ -1,9 +1,9 @@
 import re
 from datetime import date, datetime, time
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from app.bookings.schemas import (
     BookingInterval,
@@ -72,23 +72,36 @@ class CreateManualBooking(CreateBooking):
     source: ManualBookingSource
 
 
+def validate_room_hour(value: object) -> object:
+    if not isinstance(value, str) or not re.fullmatch(r"(?:09|1[0-9]|2[0-3]):00", value):
+        raise ValueError("Укажите целый час в диапазоне 09:00–23:00")
+    return value
+
+
+HourlyPrice = Annotated[int, Field(gt=0, le=2_147_483_647, strict=True)]
+RoomHour = Annotated[time, BeforeValidator(validate_room_hour)]
+
+
+class CreateRoom(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=100, pattern=r"^[^\x00]*$")
+    description: str = Field(default="", max_length=2000, pattern=r"^[^\x00]*$")
+    hourly_price_minor: HourlyPrice
+    opens_at: RoomHour = time(9)
+    closes_at: RoomHour = time(23)
+
+
 class RoomSettingsPatch(BookingVersion):
-    hourly_price_minor: int | None = Field(default=None, gt=0, le=2_147_483_647, strict=True)
-    opens_at: time | None = None
-    closes_at: time | None = None
+    hourly_price_minor: HourlyPrice | None = None
+    opens_at: RoomHour | None = None
+    closes_at: RoomHour | None = None
 
     @field_validator("hourly_price_minor", "opens_at", "closes_at", mode="before")
     @classmethod
     def reject_null(cls, value: object) -> object:
         if value is None:
             raise ValueError("Укажите значение поля")
-        return value
-
-    @field_validator("opens_at", "closes_at", mode="before")
-    @classmethod
-    def validate_hour(cls, value: object) -> object:
-        if not isinstance(value, str) or not re.fullmatch(r"(?:09|1[0-9]|2[0-3]):00", value):
-            raise ValueError("Укажите целый час в диапазоне 09:00–23:00")
         return value
 
     @model_validator(mode="after")
